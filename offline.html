@@ -22,6 +22,11 @@
             text-align: center;
             max-width: 400px;
             box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            animation: fadeIn 0.5s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
         }
         .icon { font-size: 80px; margin-bottom: 20px; }
         h1 { color: #333; margin-bottom: 12px; }
@@ -34,7 +39,9 @@
             padding: 12px 28px;
             font-size: 18px;
             cursor: pointer;
+            transition: 0.2s;
         }
+        .btn:hover { background: #21867a; transform: scale(1.02); }
         .features {
             margin-top: 30px;
             font-size: 14px;
@@ -42,6 +49,7 @@
             border-top: 1px solid #eee;
             padding-top: 20px;
         }
+        .features span { display: inline-block; margin: 5px; background: #f0f0f0; padding: 4px 12px; border-radius: 30px; }
     </style>
 </head>
 <body>
@@ -49,11 +57,17 @@
         <div class="icon">📡</div>
         <h1>لا يوجد اتصال بالإنترنت</h1>
         <p>الرجاء التحقق من اتصالك بالشبكة.<br>يمكنك استخدام البيانات المخزنة محلياً.</p>
-        <button class="btn" onclick="location.reload()">إعادة المحاولة</button>
-        <div class="features">✅ عرض الأدوية المخزنة ✅ إضافة وتعديل ✅ مسح الباركود</div>
+        <button class="btn" onclick="location.reload()">🔄 إعادة المحاولة</button>
+        <div class="features">
+            <span>✅ عرض الأدوية المخزنة</span>
+            <span>➕ إضافة وتعديل</span>
+            <span>📷 مسح الباركود</span>
+            <span>🔍 بحث محلي</span>
+        </div>
     </div>
     <script>
         window.addEventListener('online', () => location.reload());
+        setInterval(() => { if (navigator.onLine) location.reload(); }, 5000);
     </script>
 </body>
 </html>
