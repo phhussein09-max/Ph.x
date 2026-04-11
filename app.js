@@ -2919,3 +2919,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     switchPage('home');
     checkAndSendExpiryNotifications();
 });
+// ========== حل مشكلة التحميل العالقة ==========
+// ضمان إخفاء التحميل بعد 4 ثواني كحد أقصى
+setTimeout(() => {
+    const overlay = document.getElementById('loadingOverlay');
+    if (overlay && overlay.style.display === 'flex') {
+        console.warn('تم إخفاء التحميل تلقائياً بعد المهلة');
+        overlay.style.display = 'none';
+        const container = document.getElementById('pageContent');
+        if (container && !container.innerHTML.trim()) {
+            container.innerHTML = '<div class="empty-state">⚠️ حدث خطأ في تحميل التطبيق. يرجى تحديث الصفحة (F5).</div>';
+        }
+    }
+}, 4000);
+
+// إعادة تعريف دوال التحميل لضمان عملها
+window.originalShowLoading = window.showLoading;
+window.showLoading = function(msg) {
+    console.log('🔵 إظهار التحميل:', msg);
+    const overlay = document.getElementById('loadingOverlay');
+    const text = document.getElementById('loadingText');
+    if (overlay) overlay.style.display = 'flex';
+    if (text && msg) text.innerText = msg;
+};
+window.hideLoading = function() {
+    console.log('🟢 إخفاء التحميل');
+    const overlay = document.getElementById('loadingOverlay');
+    if (overlay) overlay.style.display = 'none';
+};
+
+// معالجة الأخطاء العامة
+window.addEventListener('error', function(e) {
+    console.error('خطأ عام:', e.error);
+    hideLoading();
+});
+window.addEventListener('unhandledrejection', function(e) {
+    console.error('Promise خطأ:', e.reason);
+    hideLoading();
+});
