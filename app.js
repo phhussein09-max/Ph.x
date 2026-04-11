@@ -20,14 +20,25 @@ const MED_TYPES = {
     PHARMACY: 'pharmacy'
 };
 
-// ---------- Loading ----------
+// ---------- Loading (مع حل المشكلة) ----------
 function showLoading(message = 'جاري التحميل...') {
+    console.log('🔵 showLoading:', message);
     const loadingText = document.getElementById('loadingText');
     if (loadingText) loadingText.innerText = message;
     const overlay = document.getElementById('loadingOverlay');
     if (overlay) overlay.style.display = 'flex';
+    
+    // مهلة أمان: إخفاء التحميل بعد 5 ثواني
+    if (window._loadingTimeout) clearTimeout(window._loadingTimeout);
+    window._loadingTimeout = setTimeout(() => {
+        console.warn('⚠️ Loading timeout - forcing hide');
+        hideLoading();
+    }, 5000);
 }
+
 function hideLoading() {
+    console.log('🟢 hideLoading');
+    if (window._loadingTimeout) clearTimeout(window._loadingTimeout);
     const overlay = document.getElementById('loadingOverlay');
     if (overlay) overlay.style.display = 'none';
 }
@@ -376,6 +387,8 @@ async function initDemoData() {
         await migrateData();
     } catch (err) {
         console.error('Error in initDemoData:', err);
+    } finally {
+        hideLoading();
     }
 }
 
@@ -539,6 +552,7 @@ function saveSearchQuery(pageKey, query) {
     recentSearches[pageKey] = filtered;
     localStorage.setItem(`recentSearches_${pageKey}`, JSON.stringify(filtered));
 }
+
 function showSuggestions(input, container, pageKey) {
     const arr = recentSearches[pageKey];
     if (!arr.length) { container.classList.remove('show'); return; }
@@ -552,6 +566,7 @@ function showSuggestions(input, container, pageKey) {
         });
     });
 }
+
 function performSearch(query, pageKey) {
     searchQuery = query;
     saveSearchQuery(pageKey, query);
@@ -762,18 +777,21 @@ async function restoreFromDeleted(medId) {
         renderDeletedItems();
     }
 }
+
 async function permanentlyDelete(medId) {
     if (confirm(t('delete_permanently_confirm'))) {
         await db.deletedMeds.delete(medId);
         renderDeletedItems();
     }
 }
+
 async function emptyTrash() {
     if (confirm(t('empty_trash_confirm'))) {
         await db.deletedMeds.clear();
         renderDeletedItems();
     }
 }
+
 async function renderDeletedItems() {
     const deletedList = await db.deletedMeds.toArray();
     const container = document.getElementById('pageContent');
@@ -824,6 +842,7 @@ function handleTouchStart(e, id, card) {
         updateSelectionButtons();
     }, 800);
 }
+
 function handleTouchMove(e) {
     if (!touchSelectionActive) return;
     e.preventDefault();
@@ -835,10 +854,12 @@ function handleTouchMove(e) {
     }
     lastTouchY = e.touches[0].clientY;
 }
+
 function handleTouchEnd(e, id, card) {
     clearTimeout(longPressTimer);
     if (touchSelectionActive) touchSelectionActive = false;
 }
+
 function toggleSelectMed(id) {
     if (selectedMeds.has(id)) selectedMeds.delete(id);
     else selectedMeds.add(id);
@@ -852,12 +873,14 @@ function toggleSelectMed(id) {
         document.querySelectorAll('.med-card').forEach(c => c.classList.remove('selection-mode'));
     }
 }
+
 function updateBatchDeleteButton() {
     const batchBtn = document.getElementById('batchDeleteBtn');
     if (batchBtn) batchBtn.style.display = selectedMeds.size > 0 ? 'inline-flex' : 'none';
     const batchAddBtn = document.getElementById('batchAddToPharmacyBtn');
     if (batchAddBtn) batchAddBtn.style.display = selectedMeds.size > 0 ? 'inline-flex' : 'none';
 }
+
 function updateSelectionButtons() {
     const selectAllBtn = document.getElementById('selectAllBtn');
     const deselectAllBtn = document.getElementById('deselectAllBtn');
@@ -866,6 +889,7 @@ function updateSelectionButtons() {
     if (selectAllBtn) selectAllBtn.style.display = hasMeds && selectionMode ? 'inline-flex' : 'none';
     if (deselectAllBtn) deselectAllBtn.style.display = hasMeds && anySelected ? 'inline-flex' : 'none';
 }
+
 function selectAllMeds() {
     const cards = document.querySelectorAll('.med-card');
     cards.forEach(card => {
@@ -873,6 +897,7 @@ function selectAllMeds() {
         if (!selectedMeds.has(id)) toggleSelectMed(id);
     });
 }
+
 function deselectAllMeds() {
     const cards = document.querySelectorAll('.med-card');
     cards.forEach(card => {
@@ -880,6 +905,7 @@ function deselectAllMeds() {
         if (selectedMeds.has(id)) toggleSelectMed(id);
     });
 }
+
 async function batchDelete() {
     if (selectedMeds.size === 0) return alert(t('batch_delete_confirm', 0));
     if (confirm(t('batch_delete_confirm', selectedMeds.size))) {
@@ -899,6 +925,7 @@ async function batchDelete() {
         } finally { hideLoading(); }
     }
 }
+
 async function batchAddToPharmacy() {
     if (selectedMeds.size === 0) return;
     const medicines = [];
@@ -1005,6 +1032,7 @@ async function updateBarChart() {
         options: { responsive: true, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true } } }
     });
 }
+
 async function showStats() {
     const medsArr = await db.meds.toArray();
     const total = medsArr.length;
@@ -1519,14 +1547,17 @@ async function displayCompanies(searchTerm, sortType) {
         });
     });
 }
+
 function filterCompanies(searchTerm) {
     const sortType = document.getElementById('companiesSort')?.value || 'alpha';
     displayCompanies(searchTerm, sortType);
 }
+
 function showCompanyMedicines(companyName) {
     currentCompany = companyName;
     showMedicinesByCompany(companyName);
 }
+
 async function showMedicinesByCompany(companyName) {
     const medsList = await db.meds.where('company').equals(companyName).toArray();
     const container = document.getElementById('pageContent');
@@ -1856,6 +1887,7 @@ async function renderExplore() {
         });
     });
 }
+
 function renderMedicationsInExplore(list, parentDiv) {
     const container = parentDiv.querySelector('.content-list');
     if (!container) return;
@@ -1892,6 +1924,7 @@ async function requestCameraPermission() {
         return false;
     }
 }
+
 async function startBarcodeScanner(targetInputId) {
     const modal = document.getElementById('barcodeScannerModal');
     const video = document.getElementById('scannerVideo');
@@ -1943,6 +1976,7 @@ async function startBarcodeScanner(targetInputId) {
         if (targetInput) targetInput.value = code;
     });
 }
+
 async function startScannerForSearch() {
     const modal = document.getElementById('barcodeScannerModal');
     const video = document.getElementById('scannerVideo');
@@ -1993,6 +2027,7 @@ async function startScannerForSearch() {
         else alert('لم يتم العثور على دواء بهذا الباركود');
     });
 }
+
 function stopScannerAndClose() {
     if (currentScanner) {
         try { currentScanner.stop(); } catch(e) {}
@@ -2087,6 +2122,7 @@ function showAddFormModal() {
     updateCategoriesDatalist('medCategoriesList');
     openModal('medFormModal');
 }
+
 function showEditFormModal(med) {
     isEditing = true;
     currentMed = med;
@@ -2126,6 +2162,7 @@ function showEditFormModal(med) {
     updateCategoriesDatalist('medCategoriesList');
     openModal('medFormModal');
 }
+
 async function saveMedFromForm() {
     showLoading('جاري حفظ الدواء...');
     try {
@@ -2195,6 +2232,7 @@ async function saveMedFromForm() {
         hideLoading();
     }
 }
+
 function closeMedFormModal() { closeModal('medFormModal'); }
 
 function showAddGeneralFormModal() {
@@ -2225,6 +2263,7 @@ function showAddGeneralFormModal() {
     updateCategoriesDatalist('genCategoriesList');
     openModal('generalFormModal');
 }
+
 async function saveGeneralMedFromForm() {
     showLoading('جاري حفظ الدواء...');
     try {
@@ -2273,6 +2312,7 @@ async function saveGeneralMedFromForm() {
         hideLoading();
     }
 }
+
 function closeGeneralFormModal() { closeModal('generalFormModal'); }
 
 async function updateCategoriesDatalist(datalistId) {
@@ -2304,6 +2344,7 @@ function openSettingsModal() {
     renderSettingsMainMenu();
     openModal('settingsModal');
 }
+
 function renderSettingsMainMenu() {
     const container = document.getElementById('settingsContent');
     if (!container) return;
@@ -2326,6 +2367,7 @@ function renderSettingsMainMenu() {
         });
     });
 }
+
 function renderSettingsPage(page) {
     const container = document.getElementById('settingsContent');
     if (!container) return;
@@ -2335,6 +2377,615 @@ function renderSettingsPage(page) {
             html = `<div class="settings-page"><div class="settings-page-header"><button class="settings-back-btn">←</button><div class="settings-page-title">${t('language')}</div></div><div class="settings-page-content"><div class="settings-option"><label>${currentLang === 'ar' ? 'اختر اللغة' : 'Select Language'}</label><select id="langSelectSettings"><option value="ar" ${currentLang === 'ar' ? 'selected' : ''}>العربية</option><option value="en" ${currentLang === 'en' ? 'selected' : ''}>English</option></select><button id="applyLangSettingsBtn" class="small-btn">${t('save')}</button></div></div></div>`;
             break;
         case 'darkmode':
-            html = `<div class="settings-page"><div class="settings-page-header"><button class="settings-back-btn">←</button><div class="settings-page-title">${t('dark_mode')}</div></div><div class="settings-page-content"><div class="settings-option"><label>${t('dark_mode')}</label><button id="darkModeSettingsBtn" class="small-btn">${document.body.classList.contains('dark') ? (currentLang === 'ar' ? 'إيقاف' : 'Disable') : (currentLang === 'ar' ?
-                                                                                                                                                                                                                                                                                                                                                                                                                                           
-                                                                                                                                                                                                                                                                                                                                                                                                                                           
+            html = `<div class="settings-page"><div class="settings-page-header"><button class="settings-back-btn">←</button><div class="settings-page-title">${t('dark_mode')}</div></div><div class="settings-page-content"><div class="settings-option"><label>${t('dark_mode')}</label><button id="darkModeSettingsBtn" class="small-btn">${document.body.classList.contains('dark') ? (currentLang === 'ar' ? 'إيقاف' : 'Disable') : (currentLang === 'ar' ? 'تشغيل' : 'Enable')}</button></div></div></div>`;
+            break;
+        case 'notify':
+            html = `<div class="settings-page"><div class="settings-page-header"><button class="settings-back-btn">←</button><div class="settings-page-title">${t('notification_days')}</div></div><div class="settings-page-content"><div class="settings-option"><label>${t('notification_days')}</label><input type="number" id="notificationDaysSettings" min="1" max="90" value="${localStorage.getItem('notificationDays') || '7'}" style="width: 80px; text-align: center;"><button id="saveNotificationDaysSettingsBtn" class="small-btn">${t('save')}</button></div></div></div>`;
+            break;
+        case 'defaultExpiry':
+            html = `<div class="settings-page"><div class="settings-page-header"><button class="settings-back-btn">←</button><div class="settings-page-title">${t('default_expiry')}</div></div><div class="settings-page-content"><div class="settings-option"><label>${t('default_expiry')}</label><select id="defaultExpiryPeriodSettings"><option value="365" ${(localStorage.getItem('defaultExpiryPeriod') || '365') === '365' ? 'selected' : ''}>${t('one_year')}</option><option value="730" ${localStorage.getItem('defaultExpiryPeriod') === '730' ? 'selected' : ''}>${t('two_years')}</option><option value="1095" ${localStorage.getItem('defaultExpiryPeriod') === '1095' ? 'selected' : ''}>${t('three_years')}</option><option value="1825" ${localStorage.getItem('defaultExpiryPeriod') === '1825' ? 'selected' : ''}>${t('five_years')}</option><option value="0" ${localStorage.getItem('defaultExpiryPeriod') === '0' ? 'selected' : ''}>${t('manual')}</option></select><button id="saveDefaultExpirySettingsBtn" class="small-btn">${t('save')}</button></div></div></div>`;
+            break;
+        case 'searchHistory':
+            html = `<div class="settings-page"><div class="settings-page-header"><button class="settings-back-btn">←</button><div class="settings-page-title">${t('search_history')}</div></div><div class="settings-page-content" id="searchHistoryPageContent"></div></div>`;
+            break;
+        case 'backupRestore':
+            html = `<div class="settings-page"><div class="settings-page-header"><button class="settings-back-btn">←</button><div class="settings-page-title">${t('backup_restore')}</div></div><div class="settings-page-content"><div class="import-export-grid"><div class="import-export-item"><span>${t('all_medicines')}</span><div class="import-export-buttons"><button id="exportGeneralSettingsBtn" class="small-btn">${t('export_db')}</button><label class="small-btn" style="background: var(--primary); cursor: pointer;">${t('import_db')}<input type="file" id="importGeneralSettingsInput" accept=".json" style="display: none;"></label></div></div><div class="import-export-item"><span>${t('pharmacy_medicines')}</span><div class="import-export-buttons"><button id="exportPharmacySettingsBtn" class="small-btn">${t('export_db')}</button><label class="small-btn" style="background: var(--primary); cursor: pointer;">${t('import_db')}<input type="file" id="importPharmacySettingsInput" accept=".json" style="display: none;"></label></div></div></div></div></div>`;
+            break;
+        case 'exportCSVPDF':
+            html = `<div class="settings-page"><div class="settings-page-header"><button class="settings-back-btn">←</button><div class="settings-page-title">${t('export_csv')} / PDF</div></div><div class="settings-page-content"><div class="import-export-buttons"><button id="exportCsvSettingsBtn" class="small-btn">CSV</button><button id="exportPdfSettingsBtn" class="small-btn">PDF</button></div></div></div>`;
+            break;
+        case 'about':
+            html = `<div class="settings-page"><div class="settings-page-header"><button class="settings-back-btn">←</button><div class="settings-page-title">${t('about_app')}</div></div><div class="settings-page-content"><div class="settings-option" style="justify-content: center;"><p>${t('about_text')}</p></div></div></div>`;
+            break;
+        default: return;
+    }
+    container.innerHTML = html;
+    const backBtn = container.querySelector('.settings-back-btn');
+    if (backBtn) backBtn.addEventListener('click', renderSettingsMainMenu);
+    if (page === 'language') {
+        const applyBtn = document.getElementById('applyLangSettingsBtn');
+        if (applyBtn) applyBtn.addEventListener('click', () => {
+            const newLang = document.getElementById('langSelectSettings').value;
+            changeLanguage(newLang);
+            renderSettingsPage('language');
+        });
+    } else if (page === 'darkmode') {
+        const darkBtn = document.getElementById('darkModeSettingsBtn');
+        if (darkBtn) darkBtn.addEventListener('click', () => {
+            toggleDarkMode();
+            renderSettingsPage('darkmode');
+        });
+    } else if (page === 'notify') {
+        const saveBtn = document.getElementById('saveNotificationDaysSettingsBtn');
+        if (saveBtn) saveBtn.addEventListener('click', () => {
+            const days = parseInt(document.getElementById('notificationDaysSettings').value);
+            if (days >= 1 && days <= 90) {
+                localStorage.setItem('notificationDays', days);
+                alert(t('notification_set'));
+            } else {
+                alert(currentLang === 'ar' ? 'يجب أن تكون القيمة بين 1 و 90' : 'Value must be between 1 and 90');
+            }
+        });
+    } else if (page === 'defaultExpiry') {
+        const saveBtn = document.getElementById('saveDefaultExpirySettingsBtn');
+        if (saveBtn) saveBtn.addEventListener('click', () => {
+            const period = parseInt(document.getElementById('defaultExpiryPeriodSettings').value);
+            localStorage.setItem('defaultExpiryPeriod', period);
+            alert(t('default_expiry_set'));
+        });
+    } else if (page === 'searchHistory') {
+        renderSearchHistoryInSettingsPage();
+    } else if (page === 'backupRestore') {
+        const exportGeneralBtn = document.getElementById('exportGeneralSettingsBtn');
+        if (exportGeneralBtn) exportGeneralBtn.addEventListener('click', exportGeneral);
+        const importGeneralInput = document.getElementById('importGeneralSettingsInput');
+        if (importGeneralInput) {
+            importGeneralInput.addEventListener('change', e => importGeneral(e.target.files[0]));
+            const generalLabel = importGeneralInput.parentElement;
+            if (generalLabel) {
+                generalLabel.addEventListener('click', (e) => {
+                    if (e.target !== importGeneralInput) importGeneralInput.click();
+                });
+            }
+        }
+        const exportPharmacyBtn = document.getElementById('exportPharmacySettingsBtn');
+        if (exportPharmacyBtn) exportPharmacyBtn.addEventListener('click', exportPharmacy);
+        const importPharmacyInput = document.getElementById('importPharmacySettingsInput');
+        if (importPharmacyInput) {
+            importPharmacyInput.addEventListener('change', e => importPharmacy(e.target.files[0]));
+            const pharmacyLabel = importPharmacyInput.parentElement;
+            if (pharmacyLabel) {
+                pharmacyLabel.addEventListener('click', (e) => {
+                    if (e.target !== importPharmacyInput) importPharmacyInput.click();
+                });
+            }
+        }
+    } else if (page === 'exportCSVPDF') {
+        const csvBtn = document.getElementById('exportCsvSettingsBtn');
+        if (csvBtn) csvBtn.addEventListener('click', exportCSV);
+        const pdfBtn = document.getElementById('exportPdfSettingsBtn');
+        if (pdfBtn) pdfBtn.addEventListener('click', exportPDF);
+    }
+}
+
+function renderSearchHistoryInSettingsPage() {
+    const container = document.getElementById('searchHistoryPageContent');
+    if (!container) return;
+    const categories = [
+        { key: 'all', label: 'كل الأدوية' },
+        { key: 'pharmacy', label: 'أدوية الصيدلية' },
+        { key: 'companies', label: 'الشركات' },
+        { key: 'expiring', label: 'المنتهية قريباً' }
+    ];
+    let html = '';
+    for (let cat of categories) {
+        const searches = recentSearches[cat.key] || [];
+        html += `
+            <div class="history-category">
+                <div class="history-category-title"><span>${cat.label}</span><button class="small-btn danger-btn" data-clear="${cat.key}">مسح الكل</button></div>
+                <div class="history-items">
+                    ${searches.map(s => `<div class="history-item"><span>${escapeHtml(s)}</span><button class="delete-history" data-category="${cat.key}" data-term="${escapeHtml(s)}">✖</button></div>`).join('')}
+                    ${searches.length === 0 ? '<span class="empty-state" style="font-size:12px;">لا توجد عمليات بحث سابقة</span>' : ''}
+                </div>
+            </div>
+        `;
+    }
+    container.innerHTML = html;
+    container.querySelectorAll('[data-clear]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-clear');
+            clearSearchHistory(key);
+            renderSearchHistoryInSettingsPage();
+        });
+    });
+    container.querySelectorAll('.delete-history').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const category = btn.getAttribute('data-category');
+            const term = btn.getAttribute('data-term');
+            const arr = recentSearches[category];
+            const newArr = arr.filter(s => s !== term);
+            recentSearches[category] = newArr;
+            localStorage.setItem(`recentSearches_${category}`, JSON.stringify(newArr));
+            renderSearchHistoryInSettingsPage();
+            if (category === 'all' && currentPage === 'all') renderAllMedicines();
+            else if (category === 'pharmacy' && currentPage === 'pharmacy') renderPharmacyMedicines();
+            else if (category === 'companies' && currentPage === 'companies') renderCompaniesPage();
+            else if (category === 'expiring' && currentPage === 'expiring') renderExpiringSoonPage();
+        });
+    });
+}
+
+async function exportGeneral() {
+    await exportByType(MED_TYPES.GENERAL, 'general_medicines', true);
+}
+
+async function exportPharmacy() {
+    await exportByType(MED_TYPES.PHARMACY, 'pharmacy_medicines', false);
+}
+
+async function exportByType(type, filename, useOriginalFormat = false) {
+    showLoading('جاري تصدير البيانات...');
+    try {
+        const meds = await db.meds.where('type').equals(type).toArray();
+        let exportData;
+        if (useOriginalFormat && type === MED_TYPES.GENERAL) {
+            exportData = meds.map(m => ({
+                scientific_name: m.scientificName || '',
+                trade_name: m.name,
+                manufacturer_name: m.company || '',
+                manufacturer_nationality: m.origin || '',
+                Dose: m.dosage || '',
+                "Dosage form": m.dosageForm || ''
+            }));
+        } else {
+            exportData = { meds, type };
+        }
+        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+        saveAs(blob, `${filename}_${new Date().toISOString().slice(0,10)}.json`);
+    } finally { hideLoading(); }
+}
+
+async function importGeneral(file) {
+    if (!file) return;
+    showLoading('جاري استيراد البيانات...');
+    try {
+        const text = await file.text();
+        let data = safeParseJSON(text);
+        let meds = [];
+        if (data.meds && Array.isArray(data.meds)) {
+            meds = data.meds;
+        } else if (Array.isArray(data)) {
+            for (let item of data) {
+                const tradeName = (item.trade_name || '').trim();
+                if (!tradeName) continue;
+                const scientificName = (item.scientific_name || '').trim();
+                const company = (item.manufacturer_name || '').trim();
+                const origin = (item.manufacturer_nationality || '').trim();
+                const dosageForm = (item['Dosage form'] || '').trim();
+                const dosage = (item.Dose || '').trim();
+                const category = (item.category || '').trim();
+                meds.push({
+                    name: tradeName,
+                    scientificName: scientificName,
+                    company: company,
+                    origin: origin,
+                    dosageForm: dosageForm,
+                    dosage: dosage,
+                    category: category,
+                    type: MED_TYPES.GENERAL,
+                    expiry: '9999-12-31',
+                    createdAt: new Date().toISOString(),
+                    barcode: '',
+                    image: null
+                });
+            }
+        } else {
+            throw new Error('تنسيق غير صحيح');
+        }
+        meds = meds.filter(m => !m.type || m.type === MED_TYPES.GENERAL).map(m => ({ ...m, type: MED_TYPES.GENERAL }));
+        await db.meds.bulkPut(meds);
+        alert(currentLang === 'ar' ? 'تم استيراد البيانات بنجاح' : 'Data imported successfully');
+        if (currentPage === 'all') renderAllMedicines();
+        else if (currentPage === 'pharmacy') renderPharmacyMedicines();
+        else if (currentPage === 'home') renderHome();
+        updateCategoriesDatalist('medCategoriesList');
+        updateCategoriesDatalist('genCategoriesList');
+    } catch (err) {
+        console.error(err);
+        alert(currentLang === 'ar' ? 'خطأ في الملف' : 'Invalid file');
+    } finally {
+        hideLoading();
+    }
+}
+
+async function importPharmacy(file) {
+    if (!file) return;
+    showLoading('جاري استيراد البيانات...');
+    try {
+        const text = await file.text();
+        const data = safeParseJSON(text);
+        let meds = [];
+        if (data.meds && Array.isArray(data.meds)) meds = data.meds;
+        else if (Array.isArray(data)) meds = data;
+        else throw new Error('تنسيق غير صحيح');
+        meds = meds.filter(m => !m.type || m.type === MED_TYPES.PHARMACY).map(m => ({ ...m, type: MED_TYPES.PHARMACY }));
+        await db.meds.bulkPut(meds);
+        alert(currentLang === 'ar' ? 'تم استيراد البيانات بنجاح' : 'Data imported successfully');
+        if (currentPage === 'all') renderAllMedicines();
+        else if (currentPage === 'pharmacy') renderPharmacyMedicines();
+        else if (currentPage === 'home') renderHome();
+    } catch (err) {
+        console.error(err);
+        alert(currentLang === 'ar' ? 'خطأ في الملف' : 'Invalid file');
+    } finally {
+        hideLoading();
+    }
+}
+
+function safeParseJSON(content) {
+    if (content.charCodeAt(0) === 0xFEFF) {
+        content = content.slice(1);
+    }
+    content = content.replace(/,\s*([}\]])/g, '$1');
+    try {
+        return JSON.parse(content);
+    } catch (e) {
+        console.warn('فشل التحليل المباشر، محاولة إصلاح إضافي...');
+        const items = [];
+        const regex = /\{[^{}]*\}/g;
+        let match;
+        while ((match = regex.exec(content)) !== null) {
+            try {
+                const obj = JSON.parse(match[0]);
+                items.push(obj);
+            } catch (inner) { }
+        }
+        if (items.length > 0) {
+            return items;
+        }
+        throw e;
+    }
+}
+
+async function exportCSV() {
+    showLoading('جاري تصدير CSV...');
+    try {
+        const medsArr = await db.meds.toArray();
+        const headers = ['الاسم', 'العلمي', 'الشركة', 'المنشأ', 'النوع', 'التصنيف', 'الشكل الدوائي', 'الجرعة', 'تاريخ الانتهاء', 'الباركود', 'تاريخ الإضافة'];
+        const rows = medsArr.map(m => [m.name, m.scientificName || '', m.company || '', m.origin || '', m.type === MED_TYPES.PHARMACY ? 'صيدلية' : 'عام', m.category || '', m.dosageForm || '', m.dosage || '', m.expiry, m.barcode || '', m.createdAt ? new Date(m.createdAt).toLocaleDateString() : '']);
+        let csv = headers.join(',') + '\n' + rows.map(r => r.map(cell => `"${cell}"`).join(',')).join('\n');
+        const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+        saveAs(blob, 'pharmacy_export.csv');
+    } finally {
+        hideLoading();
+    }
+}
+
+async function exportPDF() {
+    showLoading('جاري تصدير PDF...');
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape' });
+        const medsArr = await db.meds.toArray();
+        const tableData = medsArr.map(m => [m.name, m.scientificName || '', m.company || '', m.dosageForm || '', m.dosage || '', m.expiry, m.barcode || '', m.createdAt ? new Date(m.createdAt).toLocaleDateString() : '']);
+        doc.autoTable({ head: [[t('name'), t('scientific_name'), t('company'), t('dosage_form'), t('dosage'), t('expiry_date'), t('barcode_label'), 'تاريخ الإضافة']], body: tableData, styles: { font: 'helvetica', halign: 'right' }, startY: 20 });
+        doc.save('pharmacy_export.pdf');
+    } finally {
+        hideLoading();
+    }
+}
+
+async function checkAndSendExpiryNotifications() {
+    const lastOverallCheck = localStorage.getItem('lastNotificationCheck');
+    const now = new Date();
+    const threeDays = 3 * 24 * 60 * 60 * 1000;
+    if (lastOverallCheck && (now - new Date(lastOverallCheck)) < threeDays) return;
+    const notificationDays = parseInt(localStorage.getItem('notificationDays') || '7');
+    const medsArr = await db.meds.toArray();
+    const expiringSoon = medsArr.filter(m => {
+        const d = getDaysRemaining(m.expiry);
+        return d >= 0 && d <= notificationDays;
+    });
+    if (!expiringSoon.length) return;
+    const threeDaysAgo = new Date(now.getTime() - threeDays);
+    const toSend = [];
+    for (const med of expiringSoon) {
+        const logs = await db.notificationLog.where('medId').equals(med.id).toArray();
+        let count = 0;
+        for (const log of logs) if (log.lastNotified && new Date(log.lastNotified) >= threeDaysAgo) count += log.count || 1;
+        if (count < 2) toSend.push(med);
+    }
+    if (!toSend.length) return;
+    if (Notification.permission === 'granted') {
+        toSend.forEach(med => {
+            const days = getDaysRemaining(med.expiry);
+            new Notification(`⚠️ ${med.name}`, { body: currentLang === 'ar' ? `ينتهي خلال ${days} أيام` : `Expires in ${days} days` });
+        });
+    }
+    for (const med of toSend) {
+        const days = getDaysRemaining(med.expiry);
+        await db.notifications.add({
+            message: `${med.name} ${currentLang === 'ar' ? 'ينتهي خلال' : 'expires in'} ${days} ${currentLang === 'ar' ? 'أيام' : 'days'}`,
+            date: new Date(),
+            read: false
+        });
+        const existingLog = await db.notificationLog.where('medId').equals(med.id).first();
+        if (existingLog) {
+            const lastNotified = new Date(existingLog.lastNotified);
+            if ((now - lastNotified) < threeDays) {
+                await db.notificationLog.update(existingLog.id, { lastNotified: now, count: (existingLog.count || 1) + 1 });
+            } else {
+                await db.notificationLog.update(existingLog.id, { lastNotified: now, count: 1 });
+            }
+        } else {
+            await db.notificationLog.add({ medId: med.id, lastNotified: now, count: 1 });
+        }
+    }
+    localStorage.setItem('lastNotificationCheck', now.toISOString());
+    updateNotifBadge();
+}
+
+async function updateNotifBadge() {
+    const count = await db.notifications.where('read').equals(false).count();
+    const badge = document.getElementById('notifBadge');
+    if (badge) {
+        if (count > 0) { badge.innerText = count; badge.style.display = 'flex'; }
+        else badge.style.display = 'none';
+    }
+}
+
+function openModal(id) { const modal = document.getElementById(id); if (modal) modal.style.display = 'flex'; }
+function closeModal(id) { const modal = document.getElementById(id); if (modal) modal.style.display = 'none'; }
+
+async function showMedDetails(med) {
+    currentMed = med;
+    const detailDiv = document.getElementById('medDetail');
+    if (!detailDiv) return;
+    detailDiv.innerHTML = `
+        <div class="med-detail-item"><div class="med-detail-label">${t('name')}</div><div class="med-detail-value">${escapeHtml(med.name)}</div></div>
+        <div class="med-detail-item"><div class="med-detail-label">${t('scientific_name')}</div><div class="med-detail-value">${med.scientificName || '-'}</div></div>
+        <div class="med-detail-item"><div class="med-detail-label">${t('company')}</div><div class="med-detail-value">${med.company || '-'}</div></div>
+        <div class="med-detail-item"><div class="med-detail-label">${t('origin')}</div><div class="med-detail-value">${med.origin || '-'}</div></div>
+        <div class="med-detail-item"><div class="med-detail-label">${t('category')}</div><div class="med-detail-value">${med.category || '-'}</div></div>
+        <div class="med-detail-item"><div class="med-detail-label">${t('dosage_form')}</div><div class="med-detail-value">${med.dosageForm || '-'}</div></div>
+        <div class="med-detail-item"><div class="med-detail-label">${t('dosage')}</div><div class="med-detail-value">${med.dosage || '-'}</div></div>
+        <div class="med-detail-item"><div class="med-detail-label">${t('expiry_date')}</div><div class="med-detail-value">${med.expiry}</div></div>
+        <div class="med-detail-item"><div class="med-detail-label">${t('barcode_label')}</div><div class="med-detail-value">${med.barcode || '-'}</div></div>
+        ${med.image ? `<div class="med-image"><img src="${med.image}" style="max-width:100%; border-radius:12px;"></div>` : ''}
+    `;
+    const addBtn = document.getElementById('addToPharmacyBtn');
+    if (addBtn) {
+        if (currentPage === 'pharmacy' || currentPage === 'companies') {
+            addBtn.style.display = 'none';
+        } else {
+            addBtn.style.display = 'inline-flex';
+        }
+    }
+    const editBtn = document.getElementById('editMedBtn');
+    if (editBtn) editBtn.onclick = () => { closeModal('medModal'); showEditFormModal(med); };
+    const addPharmacyBtn = document.getElementById('addToPharmacyBtn');
+    if (addPharmacyBtn) addPharmacyBtn.onclick = async () => { await addToPharmacy(med); closeModal('medModal'); };
+    openModal('medModal');
+}
+
+function escapeHtml(str) { if (!str) return ''; return str.replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+
+function showFirstTimeGuidance() {
+    const firstVisit = localStorage.getItem('firstVisit');
+    if (!firstVisit) {
+        setTimeout(() => {
+            const toast = document.createElement('div');
+            toast.className = 'offline-toast';
+            toast.style.backgroundColor = 'var(--primary)';
+            toast.innerText = t('long_press_guide');
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 5000);
+            localStorage.setItem('firstVisit', 'true');
+        }, 1000);
+    }
+}
+
+function changeLanguage(lang) {
+    currentLang = lang;
+    localStorage.setItem('appLang', lang);
+    updateAllText();
+    if (currentPage === 'home') updateBarChart();
+}
+
+function toggleDarkMode() {
+    document.body.classList.toggle('dark');
+    localStorage.setItem('darkMode', document.body.classList.contains('dark'));
+    if (currentPage === 'home') updateBarChart();
+}
+
+function clearSearchHistory(pageKey) {
+    recentSearches[pageKey] = [];
+    localStorage.setItem(`recentSearches_${pageKey}`, '[]');
+    if (pageKey === 'all' && currentPage === 'all') renderAllMedicines();
+    else if (pageKey === 'pharmacy' && currentPage === 'pharmacy') renderPharmacyMedicines();
+    else if (pageKey === 'companies' && currentPage === 'companies') renderCompaniesPage();
+    else if (pageKey === 'expiring' && currentPage === 'expiring') renderExpiringSoonPage();
+}
+
+function setupModalBackdropClose() {
+    const modals = document.querySelectorAll('.modal');
+    modals.forEach(modal => {
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                modal.style.display = 'none';
+            }
+        });
+    });
+}
+
+// تعريف الدوال على window
+window.goHome = goHome;
+window.switchPage = switchPage;
+window.openSettingsModal = openSettingsModal;
+window.closeModal = closeModal;
+window.editCurrentMed = function() { if (currentMed) showEditFormModal(currentMed); };
+window.addCurrentToPharmacy = function() { if (currentMed) addToPharmacy(currentMed); };
+window.saveMedFromForm = saveMedFromForm;
+window.closeMedFormModal = closeMedFormModal;
+window.saveGeneralMedFromForm = saveGeneralMedFromForm;
+window.closeGeneralFormModal = closeGeneralFormModal;
+window.startBarcodeScanner = startBarcodeScanner;
+window.stopScannerAndClose = stopScannerAndClose;
+window.showMedDetails = showMedDetails;
+window.deleteCurrentMed = function() { if (currentMed && confirm(t('delete_confirm'))) moveToDeleted(currentMed.id); };
+window.renderAllMedicines = renderAllMedicines;
+window.renderPharmacyMedicines = renderPharmacyMedicines;
+window.renderHome = renderHome;
+window.exportCSV = exportCSV;
+window.exportPDF = exportPDF;
+window.exportGeneral = exportGeneral;
+window.exportPharmacy = exportPharmacy;
+window.importGeneral = importGeneral;
+window.importPharmacy = importPharmacy;
+window.toggleDarkMode = toggleDarkMode;
+window.changeLanguage = changeLanguage;
+window.selectAllMeds = selectAllMeds;
+window.deselectAllMeds = deselectAllMeds;
+window.batchDelete = batchDelete;
+window.batchAddToPharmacy = batchAddToPharmacy;
+window.addNewCategory = window.addNewCategory;
+window.addNewCompany = window.addNewCompany;
+window.addNewCategoryForList = addNewCategoryForList;
+window.handleBackButton = handleBackButton;
+window.toggleSelectCompany = toggleSelectCompany;
+window.toggleSelectCategory = toggleSelectCategory;
+window.batchRenameCompanies = batchRenameCompanies;
+window.batchRenameCategories = batchRenameCategories;
+
+// ========== الحل النهائي لمشكلة التحميل العالقة ==========
+setTimeout(() => {
+    const overlay = document.getElementById('loadingOverlay');
+    if (overlay && overlay.style.display === 'flex') {
+        console.warn('تم إخفاء التحميل تلقائياً بعد المهلة');
+        overlay.style.display = 'none';
+        const container = document.getElementById('pageContent');
+        if (container && (!container.innerHTML || container.innerHTML.trim() === '')) {
+            container.innerHTML = '<div class="empty-state">⚠️ حدث خطأ في تحميل التطبيق. يرجى تحديث الصفحة (F5).</div>';
+        }
+    }
+}, 4000);
+
+window.addEventListener('error', function(e) {
+    console.error('خطأ عام:', e.error);
+    hideLoading();
+});
+
+window.addEventListener('unhandledrejection', function(e) {
+    console.error('Promise خطأ:', e.reason);
+    hideLoading();
+});
+
+// تهيئة نافذة تأكيد الخروج
+const confirmExitBtn = document.getElementById('confirmExitBtn');
+const cancelExitBtn = document.getElementById('cancelExitBtn');
+if (confirmExitBtn) confirmExitBtn.addEventListener('click', () => {
+    hideExitConfirmation();
+    if (window.close) window.close();
+    else alert('لا يمكن إغلاق المتصفح برمجياً');
+});
+if (cancelExitBtn) cancelExitBtn.addEventListener('click', hideExitConfirmation);
+
+// ربط زر العودة في الهاتف
+window.addEventListener('popstate', (event) => {
+    event.preventDefault();
+    window.handleBackButton();
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
+    await initDemoData();
+    if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark');
+    if (localStorage.getItem('appLang')) currentLang = localStorage.getItem('appLang');
+    else currentLang = 'ar';
+    document.body.dir = 'rtl';
+    updateAllText();
+    if (Notification.permission !== 'granted' && Notification.permission !== 'denied') Notification.requestPermission();
+
+    const notifBtn = document.getElementById('notifBtn');
+    const settingsBtn = document.getElementById('settingsHeaderBtn');
+    const backButton = document.getElementById('backBtn');
+    const appTitle = document.getElementById('appTitle');
+    if (notifBtn) notifBtn.onclick = () => switchPage('inbox');
+    if (settingsBtn) settingsBtn.onclick = () => openSettingsModal();
+    if (backButton) backButton.onclick = () => window.handleBackButton();
+    if (appTitle) appTitle.onclick = () => window.goHome();
+
+    const submitMed = document.getElementById('submitMedBtn');
+    if (submitMed) submitMed.onclick = saveMedFromForm;
+    const scanBarcode = document.getElementById('scanBarcodeBtn');
+    if (scanBarcode) scanBarcode.onclick = () => startBarcodeScanner('medBarcode');
+    const medImage = document.getElementById('medImage');
+    if (medImage) medImage.onchange = function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const preview = document.getElementById('imagePreview');
+                if (preview) preview.innerHTML = `<img src="${ev.target.result}" style="max-width:100%; max-height:100%;">`;
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+    const submitGeneral = document.getElementById('submitGeneralBtn');
+    if (submitGeneral) submitGeneral.onclick = saveGeneralMedFromForm;
+    const scanBarcodeGen = document.getElementById('scanBarcodeGenBtn');
+    if (scanBarcodeGen) scanBarcodeGen.onclick = () => startBarcodeScanner('genBarcode');
+    const genImage = document.getElementById('genImage');
+    if (genImage) genImage.onchange = function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const preview = document.getElementById('genImagePreview');
+                if (preview) preview.innerHTML = `<img src="${ev.target.result}" style="max-width:100%; max-height:100%;">`;
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    const closeMedModal = document.getElementById('closeMedModal');
+    if (closeMedModal) closeMedModal.onclick = () => closeModal('medModal');
+    const closeMedFormModalBtn = document.getElementById('closeMedFormModal');
+    if (closeMedFormModalBtn) closeMedFormModalBtn.onclick = () => closeMedFormModal();
+    const closeGeneralFormModalBtn = document.getElementById('closeGeneralFormModal');
+    if (closeGeneralFormModalBtn) closeGeneralFormModalBtn.onclick = () => closeGeneralFormModal();
+    const closeScannerModal = document.getElementById('closeScannerModal');
+    if (closeScannerModal) closeScannerModal.onclick = () => stopScannerAndClose();
+    const closeSettingsModalBtn = document.getElementById('closeSettingsModal');
+    if (closeSettingsModalBtn) closeSettingsModalBtn.onclick = () => closeModal('settingsModal');
+    const cancelMedForm = document.getElementById('cancelMedFormBtn');
+    if (cancelMedForm) cancelMedForm.onclick = () => closeMedFormModal();
+    const cancelGeneralForm = document.getElementById('cancelGeneralFormBtn');
+    if (cancelGeneralForm) cancelGeneralForm.onclick = () => closeGeneralFormModal();
+    const cancelScanner = document.getElementById('cancelScannerBtn');
+    if (cancelScanner) cancelScanner.onclick = () => stopScannerAndClose();
+    const cancelMed = document.getElementById('cancelMedBtn');
+    if (cancelMed) cancelMed.onclick = () => closeModal('medModal');
+
+    setupModalBackdropClose();
+
+    const manualBtn = document.getElementById('manualBarcodeBtn');
+    if (manualBtn) {
+        manualBtn.addEventListener('click', () => {
+            const barcode = prompt('أدخل الباركود يدويًا:');
+            if (barcode && barcode.trim()) {
+                const targetInputId = document.querySelector('#barcodeScannerModal').getAttribute('data-target');
+                const targetInput = document.getElementById(targetInputId);
+                if (targetInput) targetInput.value = barcode.trim();
+                stopScannerAndClose();
+            }
+        });
+    }
+
+    updateCategoriesDatalist('medCategoriesList');
+    updateCategoriesDatalist('genCategoriesList');
+
+    history.pushState({ page: currentPage }, '');
+
+    switchPage('home');
+    checkAndSendExpiryNotifications();
+});
