@@ -77,7 +77,6 @@ body {
     padding: 6px;
     border-radius: 50%;
 }
-/* تحسين زر العودة */
 .back-btn {
     font-size: 16px;
     font-weight: bold;
@@ -117,7 +116,6 @@ body {
     padding: 16px;
     scroll-behavior: smooth;
 }
-/* أنماط البحث */
 .search-container {
     position: relative;
     width: 100%;
@@ -183,7 +181,6 @@ body {
 body.dark .suggestion-item:hover {
     background: rgba(255,255,255,0.1);
 }
-/* فلاتر */
 .filters-bar {
     display: flex;
     flex-wrap: wrap;
@@ -203,7 +200,6 @@ body.dark .suggestion-item:hover {
     border: none;
     cursor: pointer;
 }
-/* قائمة الأدوية */
 .content-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -287,7 +283,6 @@ body.dark .suggestion-item:hover {
     background: rgba(255,255,255,0.5);
     border-radius: 1px;
 }
-/* الإحصائيات والأزرار الرئيسية */
 .stats-box {
     background: var(--card-bg);
     border-radius: 20px;
@@ -320,7 +315,6 @@ body.dark .suggestion-item:hover {
     transition: 0.2s;
 }
 .main-btn:hover { background: var(--primary-dark); transform: scale(1.02); }
-/* النوافذ المنبثقة */
 .modal {
     display: none;
     position: fixed;
@@ -415,7 +409,6 @@ select.form-input {
     cursor: pointer;
 }
 .pagination button:disabled { opacity: 0.5; cursor: not-allowed; }
-/* صفحات الشركات والتصنيفات - توحيد الأبعاد */
 .companies-grid, .categories-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -483,7 +476,6 @@ select.form-input {
 body.dark .medicine-count {
     background: rgba(255,255,255,0.1);
 }
-/* شريط الإجراءات الجماعية */
 .batch-actions-bar {
     display: flex;
     justify-content: center;
@@ -512,7 +504,6 @@ body.dark .medicine-count {
     cursor: pointer;
     font-weight: bold;
 }
-/* الإشعارات */
 .notification-item {
     background: var(--card-bg);
     border-radius: 20px;
@@ -608,7 +599,6 @@ body.dark .medicine-count {
     color: var(--danger);
     font-weight: bold;
 }
-/* نافذة تفاصيل الدواء */
 .med-detail-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
