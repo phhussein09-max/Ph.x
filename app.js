@@ -20,24 +20,16 @@ const MED_TYPES = {
     PHARMACY: 'pharmacy'
 };
 
-// ---------- Loading (مع حل المشكلة) ----------
+// ---------- Loading ----------
 function showLoading(message = 'جاري التحميل...') {
-    console.log('🔵 showLoading:', message);
     const loadingText = document.getElementById('loadingText');
     if (loadingText) loadingText.innerText = message;
     const overlay = document.getElementById('loadingOverlay');
     if (overlay) overlay.style.display = 'flex';
-    
-    // مهلة أمان: إخفاء التحميل بعد 5 ثواني
     if (window._loadingTimeout) clearTimeout(window._loadingTimeout);
-    window._loadingTimeout = setTimeout(() => {
-        console.warn('⚠️ Loading timeout - forcing hide');
-        hideLoading();
-    }, 5000);
+    window._loadingTimeout = setTimeout(() => hideLoading(), 5000);
 }
-
 function hideLoading() {
-    console.log('🟢 hideLoading');
     if (window._loadingTimeout) clearTimeout(window._loadingTimeout);
     const overlay = document.getElementById('loadingOverlay');
     if (overlay) overlay.style.display = 'none';
@@ -667,10 +659,12 @@ function renderMedications(list, showDeleteButton = true) {
         card.className = `med-card ${isSelected ? 'selected' : ''} ${selectionMode ? 'selection-mode' : ''}`;
         card.setAttribute('data-id', med.id);
         card.innerHTML = `
-            <div class="checkbox"></div>
-            ${thumb}
-            <div class="med-text">
-                <div class="med-name">💊 ${escapeHtml(med.name)}</div>
+            <div class="med-info">
+                <div class="checkbox"></div>
+                ${thumb}
+                <div class="med-text">
+                    <div class="med-name">💊 ${escapeHtml(med.name)}</div>
+                </div>
             </div>
         `;
         if (showDeleteButton) {
@@ -699,8 +693,9 @@ function renderMedications(list, showDeleteButton = true) {
         container.appendChild(card);
     });
     updateBatchDeleteButton();
-    updateSelectionButtons();
+    updateSelectionButtons();   
 }
+
 
 async function renderMedicationsWithPagination(list, showDeleteButton = true) {
     currentFilteredList = list;
@@ -978,6 +973,7 @@ function renderHome() {
         <div class="dashboard-search">
             <input type="text" id="dashboardSearch" placeholder="${t('search_placeholder')}">
             <button class="search-btn"><span class="search-btn-text">${t('search_btn')}</span></button>
+            <button id="homeBarcodeBtn" class="small-btn barcode-search-btn">📷 باركود</button>
         </div>
         <div class="chart-container" id="chartContainer">
             <canvas id="expiryBarChart" width="400" height="200"></canvas>
@@ -996,6 +992,8 @@ function renderHome() {
     });
     const searchBtn = container.querySelector('.dashboard-search .search-btn');
     const searchInput = document.getElementById('dashboardSearch');
+    const homeBarcodeBtn = document.getElementById('homeBarcodeBtn');
+    if (homeBarcodeBtn) homeBarcodeBtn.addEventListener('click', () => startScannerForSearch());
     if (searchBtn && searchInput) {
         searchBtn.addEventListener('click', () => {
             const query = searchInput.value.trim();
@@ -1061,6 +1059,7 @@ async function renderAllMedicines() {
             <div class="search-wrapper">
                 <input type="text" id="search" placeholder="${t('search_placeholder')}">
                 <button class="search-btn">${t('search_btn')}</button>
+                <button id="barcodeSearchBtn" class="small-btn barcode-search-btn">📷 باركود</button>
             </div>
             <div id="suggestionsBox" class="suggestions-list"></div>
         </div>
@@ -1072,7 +1071,6 @@ async function renderAllMedicines() {
                 <option value="name_desc">${t('name_desc')}</option>
                 <option value="date_desc">${t('newest_first')}</option>
             </select>
-            <button id="barcodeSearchBtn" class="small-btn">🔍 ${t('barcode_search')}</button>
             <button id="selectAllBtn" class="select-all-btn" style="display: none;">${t('select_all')}</button>
             <button id="deselectAllBtn" class="deselect-all-btn" style="display: none;">${t('deselect_all')}</button>
             <button id="batchAddToPharmacyBtn" class="plus-icon-btn" style="display: none;"><span class="plus-sign">➕</span> ${t('batch_add_to_pharmacy')}</button>
@@ -1144,6 +1142,7 @@ async function renderPharmacyMedicines() {
             <div class="search-wrapper">
                 <input type="text" id="search" placeholder="${t('search_placeholder')}">
                 <button class="search-btn">${t('search_btn')}</button>
+                <button id="barcodeSearchBtn" class="small-btn barcode-search-btn">📷 باركود</button>
             </div>
             <div id="suggestionsBox" class="suggestions-list"></div>
         </div>
@@ -1155,7 +1154,6 @@ async function renderPharmacyMedicines() {
                 <option value="name_desc">${t('name_desc')}</option>
                 <option value="date_desc">${t('newest_first')}</option>
             </select>
-            <button id="barcodeSearchBtn" class="small-btn">🔍 ${t('barcode_search')}</button>
             <button id="selectAllBtn" class="select-all-btn" style="display: none;">${t('select_all')}</button>
             <button id="deselectAllBtn" class="deselect-all-btn" style="display: none;">${t('deselect_all')}</button>
             <button id="batchDeleteBtn" class="batch-delete-btn" style="display: none;">${t('batch_delete')}</button>
@@ -1247,17 +1245,19 @@ function toggleBatchMode() {
     batchMode = !batchMode;
     if (batchMode) {
         document.querySelectorAll('.company-card, .category-card').forEach(card => {
-            const checkbox = document.createElement('div');
-            checkbox.className = 'checkbox';
-            checkbox.style.display = 'flex';
-            card.style.position = 'relative';
-            card.appendChild(checkbox);
+            let cb = card.querySelector('.checkbox');
+            if (!cb) {
+                cb = document.createElement('div');
+                cb.className = 'checkbox';
+                card.appendChild(cb);
+            }
+            cb.style.display = 'flex';
             card.classList.add('batch-selectable');
         });
     } else {
         document.querySelectorAll('.company-card, .category-card').forEach(card => {
             const cb = card.querySelector('.checkbox');
-            if (cb) cb.remove();
+            if (cb) cb.style.display = 'none';
             card.classList.remove('batch-selectable', 'selected');
         });
         selectedCompanies.clear();
@@ -1275,6 +1275,7 @@ function toggleSelectCompany(companyName) {
     }
     const card = document.querySelector(`.company-card[data-company="${escapeHtml(companyName)}"]`);
     if (card) card.classList.toggle('selected', selectedCompanies.has(companyName));
+    updateBatchRenameBtnCount();
 }
 
 function toggleSelectCategory(categoryName) {
@@ -1285,6 +1286,7 @@ function toggleSelectCategory(categoryName) {
     }
     const card = document.querySelector(`.category-card[data-category="${escapeHtml(categoryName)}"]`);
     if (card) card.classList.toggle('selected', selectedCategories.has(categoryName));
+    updateBatchRenameCategoriesCount();
 }
 
 async function batchRenameCompanies() {
@@ -1349,6 +1351,60 @@ async function batchRenameCategories() {
     }
 }
 
+async function batchDeleteCompanies() {
+    if (selectedCompanies.size === 0) {
+        alert('لم يتم تحديد أي شركة');
+        return;
+    }
+    if (!confirm(`هل أنت متأكد من حذف ${selectedCompanies.size} شركة؟ سيتم حذف جميع الأدوية المرتبطة بها أيضاً.`)) return;
+    showLoading('جاري حذف الشركات والأدوية المرتبطة...');
+    try {
+        for (let companyName of selectedCompanies) {
+            const medsToDelete = await db.meds.where('company').equals(companyName).toArray();
+            for (let med of medsToDelete) {
+                await db.deletedMeds.add(med);
+                await db.meds.delete(med.id);
+            }
+        }
+        alert(`تم حذف ${selectedCompanies.size} شركة وجميع الأدوية المرتبطة بها.`);
+        selectedCompanies.clear();
+        batchMode = false;
+        renderCompaniesPage();
+    } catch (err) {
+        console.error(err);
+        alert('حدث خطأ أثناء الحذف الجماعي');
+    } finally {
+        hideLoading();
+    }
+}
+
+async function batchDeleteCategories() {
+    if (selectedCategories.size === 0) {
+        alert('لم يتم تحديد أي تصنيف');
+        return;
+    }
+    if (!confirm(`هل أنت متأكد من حذف ${selectedCategories.size} تصنيف؟ سيتم حذف جميع الأدوية المرتبطة بها أيضاً.`)) return;
+    showLoading('جاري حذف التصنيفات والأدوية المرتبطة...');
+    try {
+        for (let categoryName of selectedCategories) {
+            const medsToDelete = await db.meds.where('category').equals(categoryName).toArray();
+            for (let med of medsToDelete) {
+                await db.deletedMeds.add(med);
+                await db.meds.delete(med.id);
+            }
+        }
+        alert(`تم حذف ${selectedCategories.size} تصنيف وجميع الأدوية المرتبطة بها.`);
+        selectedCategories.clear();
+        batchMode = false;
+        renderCategoriesPage();
+    } catch (err) {
+        console.error(err);
+        alert('حدث خطأ أثناء الحذف الجماعي');
+    } finally {
+        hideLoading();
+    }
+}
+
 async function renderCompaniesPage() {
     if (currentCompany) {
         await showMedicinesByCompany(currentCompany);
@@ -1395,6 +1451,7 @@ async function renderCompaniesPage() {
         </div>
         <div id="batchActionsBar" class="batch-actions-bar" style="display: none;">
             <button id="batchRenameBtn" class="batch-rename-btn">✏️ تعديل جماعي (${selectedCompanies.size})</button>
+            <button id="batchDeleteCompaniesBtn" class="batch-delete-entity-btn">🗑️ حذف جماعي</button>
             <button id="batchCancelBtn" class="batch-cancel-btn">إلغاء التحديد</button>
         </div>
         <div id="companiesList"></div>
@@ -1407,6 +1464,7 @@ async function renderCompaniesPage() {
     const batchModeBtn = document.getElementById('batchModeBtn');
     const batchActionsBar = document.getElementById('batchActionsBar');
     const batchRenameBtn = document.getElementById('batchRenameBtn');
+    const batchDeleteCompaniesBtn = document.getElementById('batchDeleteCompaniesBtn');
     const batchCancelBtn = document.getElementById('batchCancelBtn');
     
     if (searchBtn && searchInput) {
@@ -1464,6 +1522,9 @@ async function renderCompaniesPage() {
     if (batchRenameBtn) {
         batchRenameBtn.addEventListener('click', batchRenameCompanies);
     }
+    if (batchDeleteCompaniesBtn) {
+        batchDeleteCompaniesBtn.addEventListener('click', batchDeleteCompanies);
+    }
     if (batchCancelBtn) {
         batchCancelBtn.addEventListener('click', () => {
             selectedCompanies.clear();
@@ -1488,17 +1549,34 @@ async function renderCompaniesInBatchMode() {
     const container = document.getElementById('companiesList');
     if (!container) return;
     container.innerHTML = `<div class="companies-grid">${companies.map(c => `
-        <div class="company-card ${selectedCompanies.has(c.name) ? 'selected' : ''}" data-company="${escapeHtml(c.name)}" onclick="event.stopPropagation(); toggleSelectCompany('${escapeHtml(c.name)}'); updateBatchRenameBtnCount();">
+        <div class="company-card ${selectedCompanies.has(c.name) ? 'selected' : ''}" data-company="${escapeHtml(c.name)}">
             <div>🏭 ${escapeHtml(c.name)}</div>
             <div class="company-origin">📍 ${escapeHtml(c.origin)}</div>
             <div class="medicine-count">📊 ${t('medicine_count')}: ${c.count}</div>
             <div class="checkbox" style="display: flex;"></div>
+            <button class="delete-entity-btn" data-delete="${escapeHtml(c.name)}">🗑️ حذف</button>
         </div>
     `).join('')}</div>`;
     document.querySelectorAll('.company-card').forEach(card => {
+        const company = card.getAttribute('data-company');
+        const delBtn = card.querySelector('.delete-entity-btn');
+        if (delBtn) {
+            delBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                if (confirm(`حذف الشركة "${company}" وجميع أدويتها؟`)) {
+                    showLoading('جاري الحذف...');
+                    try {
+                        const medsToDelete = await db.meds.where('company').equals(company).toArray();
+                        for (let m of medsToDelete) await db.deletedMeds.add(m);
+                        await db.meds.where('company').equals(company).delete();
+                        alert(`تم حذف الشركة "${company}"`);
+                        renderCompaniesPage();
+                    } catch(err) { console.error(err); alert('خطأ'); } finally { hideLoading(); }
+                }
+            });
+        }
         card.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const company = card.getAttribute('data-company');
+            if (e.target === delBtn) return;
             if (batchMode) {
                 toggleSelectCompany(company);
                 updateBatchRenameBtnCount();
@@ -1538,12 +1616,30 @@ async function displayCompanies(searchTerm, sortType) {
             <div>🏭 ${escapeHtml(c.name)}</div>
             <div class="company-origin">📍 ${escapeHtml(c.origin)}</div>
             <div class="medicine-count">📊 ${t('medicine_count')}: ${c.count}</div>
+            <button class="delete-entity-btn" data-delete="${escapeHtml(c.name)}">🗑️ حذف</button>
         </div>
     `).join('')}</div>`;
     
     document.querySelectorAll('.company-card').forEach(card => {
+        const company = card.getAttribute('data-company');
+        const delBtn = card.querySelector('.delete-entity-btn');
+        if (delBtn) {
+            delBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                if (confirm(`حذف الشركة "${company}" وجميع أدويتها؟`)) {
+                    showLoading('جاري الحذف...');
+                    try {
+                        const medsToDelete = await db.meds.where('company').equals(company).toArray();
+                        for (let m of medsToDelete) await db.deletedMeds.add(m);
+                        await db.meds.where('company').equals(company).delete();
+                        alert(`تم حذف الشركة "${company}"`);
+                        renderCompaniesPage();
+                    } catch(err) { console.error(err); alert('خطأ'); } finally { hideLoading(); }
+                }
+            });
+        }
         card.addEventListener('click', () => {
-            showCompanyMedicines(card.getAttribute('data-company'));
+            showCompanyMedicines(company);
         });
     });
 }
@@ -1616,6 +1712,7 @@ async function renderCategoriesPage() {
         <button id="batchModeCategoriesBtn" class="main-btn" style="background: var(--warning); margin-bottom: 16px;">📌 تحديد متعدد</button>
         <div id="batchActionsCategoriesBar" class="batch-actions-bar" style="display: none;">
             <button id="batchRenameCategoriesBtn" class="batch-rename-btn">✏️ تعديل جماعي (0)</button>
+            <button id="batchDeleteCategoriesBtn" class="batch-delete-entity-btn">🗑️ حذف جماعي</button>
             <button id="batchCancelCategoriesBtn" class="batch-cancel-btn">إلغاء التحديد</button>
         </div>
         <div class="categories-grid" id="categoriesGrid"></div>
@@ -1625,6 +1722,7 @@ async function renderCategoriesPage() {
     const batchModeBtn = document.getElementById('batchModeCategoriesBtn');
     const batchActionsBar = document.getElementById('batchActionsCategoriesBar');
     const batchRenameBtn = document.getElementById('batchRenameCategoriesBtn');
+    const batchDeleteCategoriesBtn = document.getElementById('batchDeleteCategoriesBtn');
     const batchCancelBtn = document.getElementById('batchCancelCategoriesBtn');
     
     if (batchModeBtn) {
@@ -1647,6 +1745,9 @@ async function renderCategoriesPage() {
     if (batchRenameBtn) {
         batchRenameBtn.addEventListener('click', batchRenameCategories);
     }
+    if (batchDeleteCategoriesBtn) {
+        batchDeleteCategoriesBtn.addEventListener('click', batchDeleteCategories);
+    }
     if (batchCancelBtn) {
         batchCancelBtn.addEventListener('click', () => {
             selectedCategories.clear();
@@ -1660,18 +1761,34 @@ async function renderCategoriesPage() {
         <div class="category-card" data-category="${escapeHtml(c)}">
             <div>📂 ${escapeHtml(c)}</div>
             <div class="medicine-count">📊 ${t('medicine_count')}: ${catsMap.get(c)}</div>
+            <button class="delete-entity-btn" data-cat="${escapeHtml(c)}">🗑️ حذف</button>
         </div>
     `).join('');
     
     grid.querySelectorAll('.category-card').forEach(card => {
+        const catName = card.getAttribute('data-category');
+        const delBtn = card.querySelector('.delete-entity-btn');
+        if (delBtn) {
+            delBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                if (confirm(`حذف التصنيف "${catName}" وجميع أدويته؟`)) {
+                    showLoading('جاري الحذف...');
+                    try {
+                        const medsToDelete = await db.meds.where('category').equals(catName).toArray();
+                        for (let m of medsToDelete) await db.deletedMeds.add(m);
+                        await db.meds.where('category').equals(catName).delete();
+                        alert(`تم حذف التصنيف "${catName}"`);
+                        renderCategoriesPage();
+                    } catch(err) { console.error(err); alert('خطأ'); } finally { hideLoading(); }
+                }
+            });
+        }
         card.addEventListener('click', async () => {
             if (batchMode) {
-                const cat = card.getAttribute('data-category');
-                toggleSelectCategory(cat);
+                toggleSelectCategory(catName);
                 updateBatchRenameCategoriesCount();
             } else {
-                const cat = card.getAttribute('data-category');
-                const filtered = (await db.meds.toArray()).filter(m => m.category === cat);
+                const filtered = (await db.meds.toArray()).filter(m => m.category === catName);
                 renderMedicationsInList(filtered);
             }
         });
@@ -1686,13 +1803,30 @@ function renderCategoriesInBatchMode(cats, catsMap) {
             <div>📂 ${escapeHtml(c)}</div>
             <div class="medicine-count">📊 ${t('medicine_count')}: ${catsMap.get(c)}</div>
             <div class="checkbox" style="display: flex;"></div>
+            <button class="delete-entity-btn" data-cat="${escapeHtml(c)}">🗑️ حذف</button>
         </div>
     `).join('');
     grid.querySelectorAll('.category-card').forEach(card => {
+        const catName = card.getAttribute('data-category');
+        const delBtn = card.querySelector('.delete-entity-btn');
+        if (delBtn) {
+            delBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                if (confirm(`حذف التصنيف "${catName}" وجميع أدويته؟`)) {
+                    showLoading('جاري الحذف...');
+                    try {
+                        const medsToDelete = await db.meds.where('category').equals(catName).toArray();
+                        for (let m of medsToDelete) await db.deletedMeds.add(m);
+                        await db.meds.where('category').equals(catName).delete();
+                        alert(`تم حذف التصنيف "${catName}"`);
+                        renderCategoriesPage();
+                    } catch(err) { console.error(err); alert('خطأ'); } finally { hideLoading(); }
+                }
+            });
+        }
         card.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const cat = card.getAttribute('data-category');
-            toggleSelectCategory(cat);
+            if (e.target === delBtn) return;
+            toggleSelectCategory(catName);
             updateBatchRenameCategoriesCount();
         });
     });
@@ -1852,24 +1986,32 @@ async function renderExplore() {
     const cats = await db.meds.toArray().then(m => [...new Set(m.map(x => x.category).filter(c => c))]);
     const catsDiv = document.getElementById('tab-categories');
     if (catsDiv) {
-        catsDiv.innerHTML = cats.length ? `<div class="categories-grid">${cats.map(c => `<div class="category-card" data-category="${c}">${c}</div>`).join('')}</div>` : `<div class="empty-state">${t('no_categories')}</div>`;
-        catsDiv.querySelectorAll('.category-card').forEach(card => card.addEventListener('click', async () => {
+        catsDiv.innerHTML = cats.length ? `<div class="categories-grid">${cats.map(c => `<div class="category-card" data-category="${c}">${c}<button class="delete-entity-btn" data-cat="${c}">🗑️</button></div>`).join('')}</div>` : `<div class="empty-state">${t('no_categories')}</div>`;
+        catsDiv.querySelectorAll('.category-card').forEach(card => {
             const cat = card.getAttribute('data-category');
-            const filtered = (await db.meds.toArray()).filter(m => m.category === cat);
-            catsDiv.innerHTML = `<div class="content-list"></div>`;
-            renderMedicationsInExplore(filtered, catsDiv);
-        }));
+            const delBtn = card.querySelector('.delete-entity-btn');
+            if (delBtn) delBtn.addEventListener('click', async (e) => { e.stopPropagation(); if(confirm(`حذف التصنيف "${cat}"؟`)) { await db.meds.where('category').equals(cat).delete(); renderExplore(); } });
+            card.addEventListener('click', async () => {
+                const filtered = (await db.meds.toArray()).filter(m => m.category === cat);
+                catsDiv.innerHTML = `<div class="content-list"></div>`;
+                renderMedicationsInExplore(filtered, catsDiv);
+            });
+        });
     }
     const comps = await db.meds.toArray().then(m => [...new Set(m.map(x => x.company).filter(c => c && c.trim()))]);
     const compsDiv = document.getElementById('tab-companies');
     if (compsDiv) {
-        compsDiv.innerHTML = comps.length ? `<div class="companies-grid">${comps.map(c => `<div class="company-card" data-company="${c}">${c}</div>`).join('')}</div>` : `<div class="empty-state">${t('no_companies')}</div>`;
-        compsDiv.querySelectorAll('.company-card').forEach(card => card.addEventListener('click', async () => {
+        compsDiv.innerHTML = comps.length ? `<div class="companies-grid">${comps.map(c => `<div class="company-card" data-company="${c}">${c}<button class="delete-entity-btn" data-company="${c}">🗑️</button></div>`).join('')}</div>` : `<div class="empty-state">${t('no_companies')}</div>`;
+        compsDiv.querySelectorAll('.company-card').forEach(card => {
             const comp = card.getAttribute('data-company');
-            const filtered = (await db.meds.toArray()).filter(m => m.company === comp);
-            compsDiv.innerHTML = `<div class="content-list"></div>`;
-            renderMedicationsInExplore(filtered, compsDiv);
-        }));
+            const delBtn = card.querySelector('.delete-entity-btn');
+            if (delBtn) delBtn.addEventListener('click', async (e) => { e.stopPropagation(); if(confirm(`حذف الشركة "${comp}"؟`)) { await db.meds.where('company').equals(comp).delete(); renderExplore(); } });
+            card.addEventListener('click', async () => {
+                const filtered = (await db.meds.toArray()).filter(m => m.company === comp);
+                compsDiv.innerHTML = `<div class="content-list"></div>`;
+                renderMedicationsInExplore(filtered, compsDiv);
+            });
+        });
     }
     const soon = (await db.meds.toArray()).filter(m => getDaysRemaining(m.expiry) <= 7);
     const expDiv = document.getElementById('tab-expiring');
@@ -1913,7 +2055,7 @@ function renderMedicationsInExplore(list, parentDiv) {
     });
 }
 
-// ========== كاميرا الباركود ==========
+// ========== كاميرا الباركود (تم إصلاحها) ==========
 async function requestCameraPermission() {
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -1947,10 +2089,10 @@ async function startBarcodeScanner(targetInputId) {
         currentScanner = null;
     }
     Quagga.init({
-        inputStream: { name: "Live", type: "LiveStream", target: video, constraints: { facingMode: "environment" } },
-        decoder: { readers: ["ean_reader", "ean_8_reader", "code_128_reader", "code_39_reader", "upc_reader"] },
+        inputStream: { name: "Live", type: "LiveStream", target: video, constraints: { facingMode: "environment", width: 640, height: 480 } },
+        decoder: { readers: ["ean_reader", "ean_8_reader", "code_128_reader", "code_39_reader", "upc_reader", "codabar_reader"] },
         locate: true,
-        numOfWorkers: 0
+        numOfWorkers: navigator.hardwareConcurrency || 2
     }, (err) => {
         if (err) {
             resultDiv.innerHTML = '❌ تعذر فتح الكاميرا. يمكنك الإدخال يدويًا.';
@@ -1998,10 +2140,10 @@ async function startScannerForSearch() {
         currentScanner = null;
     }
     Quagga.init({
-        inputStream: { name: "Live", type: "LiveStream", target: video, constraints: { facingMode: "environment" } },
-        decoder: { readers: ["ean_reader", "ean_8_reader", "code_128_reader", "code_39_reader", "upc_reader"] },
+        inputStream: { name: "Live", type: "LiveStream", target: video, constraints: { facingMode: "environment", width: 640, height: 480 } },
+        decoder: { readers: ["ean_reader", "ean_8_reader", "code_128_reader", "code_39_reader", "upc_reader", "codabar_reader"] },
         locate: true,
-        numOfWorkers: 0
+        numOfWorkers: navigator.hardwareConcurrency || 2
     }, (err) => {
         if (err) {
             resultDiv.innerHTML = '❌ تعذر فتح الكاميرا. يمكنك الإدخال يدويًا.';
@@ -2857,7 +2999,7 @@ window.toggleSelectCategory = toggleSelectCategory;
 window.batchRenameCompanies = batchRenameCompanies;
 window.batchRenameCategories = batchRenameCategories;
 
-// ========== الحل النهائي لمشكلة التحميل العالقة ==========
+// ========== حل مشكلة التحميل العالقة ==========
 setTimeout(() => {
     const overlay = document.getElementById('loadingOverlay');
     if (overlay && overlay.style.display === 'flex') {
